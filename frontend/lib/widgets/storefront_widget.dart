@@ -186,28 +186,30 @@ class _StorefrontWidgetState extends State<StorefrontWidget> {
   /// a fire icon, the title and a \"Ver todas\" action.
   Widget _buildOffersHeader(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Icon(Icons.local_fire_department, color: colorScheme.tertiary),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            'Ofertas de la semana',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: widget.isMobile ? 20 : 22,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
+    return Expanded(
+      child: Row(
+        children: [
+          Icon(Icons.local_fire_department, color: colorScheme.tertiary),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              'Ofertas de la semana',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: widget.isMobile ? 20 : 22,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
             ),
           ),
-        ),
-        const Spacer(),
-        TextButton(
-          onPressed: _categoryService.clearSelectedCategories,
-          child: const Text('Ver todas'),
-        ),
-      ],
+          const Spacer(),
+          TextButton(
+            onPressed: _categoryService.clearSelectedCategories,
+            child: const Text('Ver todas'),
+          ),
+        ],
+      ),
     );
   }
 

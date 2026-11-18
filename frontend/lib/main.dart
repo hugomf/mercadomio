@@ -761,7 +761,7 @@ class _HomeScreenState extends State<HomeScreen> {
           SliverPersistentHeader(
             pinned: true,
             delegate: StorefrontHeaderDelegate(
-              height: 82,
+              height: 132,
               searchController: _searchController,
               onSearchChanged: (value) {
                 // Drive the shared product-listing search.
@@ -778,8 +778,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           // Product listing without its own mobile header — the sticky
           // header above is the single source of search + cart on mobile.
+          // `embeddedScroll` keeps the grid content-sized (no `Expanded`) so
+          // it can live inside this free-scrolling `CustomScrollView`.
           const SliverToBoxAdapter(
-            child: ProductListingWidget(),
+            child: ProductListingWidget(embeddedScroll: true),
           ),
         ],
       );

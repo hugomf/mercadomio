@@ -9,7 +9,7 @@ class AdminOrderService {
   final String? authToken;
 
   AdminOrderService({
-    this.baseUrl = 'http://localhost:8080',
+    this.baseUrl = 'http://localhost:5200',
     this.authToken,
   });
 

@@ -15,10 +15,11 @@ func SetupOrderRoutes(app *fiber.App, orderHandlers *handlers.OrderHandlers, oid
 	admin.Get("/", orderHandlers.GetOrdersAdmin)
 	admin.Get("/stats", orderHandlers.GetOrderStats)
 
-	// Order API routes
-	app.Get("/api/orders", orderHandlers.GetUserOrders)                // Get user orders
-	app.Post("/api/orders", orderHandlers.CreateOrder)                 // Create new order
-	app.Get("/api/orders/:id", orderHandlers.GetOrder)                 // Get specific order
-	app.Put("/api/orders/:id/status", orderHandlers.UpdateOrderStatus) // Update order status
-	app.Post("/api/orders/:id/payment", orderHandlers.AddPaymentInfo)  // Add payment info
+	// Order API routes — all require authentication (userID from JWT)
+	orders := app.Group("/api/orders", middleware.AuthMiddleware(oidc))
+	orders.Get("/", orderHandlers.GetUserOrders)                // Get user orders
+	orders.Post("/", orderHandlers.CreateOrder)                 // Create new order
+	orders.Get("/:id", orderHandlers.GetOrder)                 // Get specific order
+	orders.Put("/:id/status", orderHandlers.UpdateOrderStatus) // Update order status
+	orders.Post("/:id/payment", orderHandlers.AddPaymentInfo)  // Add payment info
 }

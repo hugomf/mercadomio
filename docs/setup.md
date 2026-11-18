@@ -34,9 +34,13 @@ cd mercadomio
 ./scripts/admin-console.sh  # Flutter admin console
 ```
 
-- Backend (Go/Fiber): http://localhost:8080
-- Storefront (Flutter web): http://localhost:3000
-- Redis (local dev): `localhost:6380` (see `backend/.env.example`)
+- Backend (Go/Fiber): http://localhost:5200 (host-mapped; container listens on :8080)
+- Storefront (Flutter web): http://localhost:5201 (`scripts/frontend.sh` default)
+- Admin console: http://localhost:5202 (`scripts/admin-console.sh` default)
+- MongoDB (local dev): `mongodb://localhost:27017/mercadomio` — native mongod
+  holds the catalog. Docker mongo (host-mapped 5211) is a SEPARATE EMPTY
+  volume (`mercadomio_mongo_data`); do not switch without migrating data.
+- Redis (local dev): `localhost:5212` (host-mapped; container :6379; 5213 = RedisInsight)
 - Admin console: served by `scripts/admin-console.sh`
 
 The platform stack (userbrew, imgvault) is provided by the local
@@ -60,7 +64,14 @@ AUDIENCES`, `IMGVAULT_URL`/`IMGVAULT_API_KEY`, `CONEKTA_SECRET_KEY`,
 
 ## 4. MongoDB
 
-- MongoDB is available at `mongodb://localhost:27017/mercadomio`
+- MongoDB catalog lives in NATIVE mongod at `mongodb://localhost:27017/mercadomio`
+  (38 products / 7 categories as of 2026-09-12). Start it with:
+  `mongod --dbpath /opt/homebrew/var/mongodb --bind_ip 127.0.0.1 --port 27017`
+  (brew services plist is broken on this macOS; `--fork` unsupported on v8.2.1,
+  so run via nohup or keep a terminal).
+- Docker mongo (host-mapped :5211, volume `mercadomio_mongo_data`) is a SEPARATE
+  EMPTY database — `backend/local.env` must keep pointing at :27017 until data
+  is migrated with mongodump/mongorestore.
 - Use MongoDB Compass (or `mongosh`) for management.
 
 ## 5. Development
@@ -73,9 +84,9 @@ AUDIENCES`, `IMGVAULT_URL`/`IMGVAULT_API_KEY`, `CONEKTA_SECRET_KEY`,
 ## 6. API Smoke Tests
 
 ```bash
-curl "http://localhost:8080/api/products?sort=basePrice&order=asc"
-curl "http://localhost:8080/api/products?sort=createdAt&order=desc"
-curl "http://localhost:8080/api/categories"
+curl "http://localhost:5200/api/products?sort=basePrice&order=asc"
+curl "http://localhost:5200/api/products?sort=createdAt&order=desc"
+curl "http://localhost:5200/api/categories"
 ```
 
 Storefront and admin requests include `Authorization: Bearer <userbrew JWT>`

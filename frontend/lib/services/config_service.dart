@@ -5,10 +5,11 @@ class ConfigService extends GetxService {
   Future<String> getApiUrl() async {
     try {
       await dotenv.load(fileName: '.env');
-      final apiUrl = dotenv.env['API_URL'] ?? 'http://localhost:8080';
+      // Default tracks the host-mapped backend port (AGENTS.md: 5200).
+      final apiUrl = dotenv.env['API_URL'] ?? 'http://localhost:5200';
       return apiUrl;
     } catch (e) {
-      return 'http://localhost:8080';
+      return 'http://localhost:5200';
     }
   }
 }

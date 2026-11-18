@@ -29,7 +29,8 @@ class AuthService extends GetxService {
 
   Future<String> _getApiUrl() async {
     await dotenv.load();
-    return dotenv.env['API_URL'] ?? 'http://localhost:8080';
+    // Default tracks the host-mapped backend port (AGENTS.md: 5200).
+    return dotenv.env['API_URL'] ?? 'http://localhost:5200';
   }
 
   OidcConfig get _oidcConfig {
@@ -37,7 +38,7 @@ class AuthService extends GetxService {
       issuer: dotenv.env['USERBREW_ISSUER'] ?? 'http://localhost:8090',
       clientId: dotenv.env['USERBREW_CLIENT_ID'] ?? 'mercadomio-storefront',
       redirectUri:
-          dotenv.env['USERBREW_REDIRECT_URI'] ?? 'http://localhost:3000/auth/callback',
+          dotenv.env['USERBREW_REDIRECT_URI'] ?? 'http://localhost:5201/auth/callback',
     );
   }
 

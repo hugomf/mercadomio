@@ -25,6 +25,8 @@ func main() {
 	}
 
 	// Environment variables
+	// NOTE: defaults track local dev: native mongod :27017 holds the catalog
+	// (docker mongo :5211 is a separate empty volume), redis host-mapped :5212.
 	mongoURI := os.Getenv("MONGO_URI")
 	if mongoURI == "" {
 		mongoURI = "mongodb://localhost:27017"
@@ -32,7 +34,7 @@ func main() {
 
 	redisAddr := os.Getenv("REDIS_ADDR")
 	if redisAddr == "" {
-		redisAddr = "localhost:6379"
+		redisAddr = "localhost:5212"
 	}
 
 	// Create context for connection attempts

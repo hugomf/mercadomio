@@ -38,7 +38,7 @@ class AdminAuthService {
       ),
       redirectUri: String.fromEnvironment(
         'USERBREW_REDIRECT_URI',
-        defaultValue: 'http://localhost:3100/auth/callback',
+        defaultValue: 'http://localhost:5202/auth/callback',
       ),
     );
   }

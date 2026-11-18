@@ -968,27 +968,32 @@ class ProductListingWidgetState extends State<ProductListingWidget> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          GetBuilder<CategoryService>(
-            builder: (categoryService) {
-              final hasActiveFilters =
-                  categoryService.selectedCategories.isNotEmpty &&
-                      !categoryService.isAllSelected();
-              final searchTerm = _searchText.value.trim();
-              final count = hasActiveFilters || searchTerm.isNotEmpty
-                  ? _filteredProducts.value
-                  : _totalProducts.value;
-              return Text(
-                hasActiveFilters || searchTerm.isNotEmpty
-                    ? 'Resultados ($count)'
-                    : 'Todos los productos',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-              );
-            },
+          Expanded(
+            child: GetBuilder<CategoryService>(
+              builder: (categoryService) {
+                final hasActiveFilters =
+                    categoryService.selectedCategories.isNotEmpty &&
+                        !categoryService.isAllSelected();
+                final searchTerm = _searchText.value.trim();
+                final count = hasActiveFilters || searchTerm.isNotEmpty
+                    ? _filteredProducts.value
+                    : _totalProducts.value;
+                return Text(
+                  hasActiveFilters || searchTerm.isNotEmpty
+                      ? 'Resultados ($count)'
+                      : 'Todos los productos',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurface,
+                  ),
+                );
+              },
+            ),
           ),
+          const SizedBox(width: 12),
           Container(
             height: 36,
             decoration: BoxDecoration(

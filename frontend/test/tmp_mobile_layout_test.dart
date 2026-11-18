@@ -100,6 +100,13 @@ class _MockHttpClient implements HttpClient {
   Future<HttpClientRequest> getUrl(Uri url) async => _MockRequest(url);
 
   @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
+      _MockRequest(url);
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('_MockHttpClient.${invocation.memberName}');
 }

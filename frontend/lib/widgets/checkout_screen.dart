@@ -1292,7 +1292,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
     }
     return DropdownButtonFormField<int>(
-      value: _selectedAddressIndex,
+      initialValue: _selectedAddressIndex,
       decoration: InputDecoration(
         labelText: 'Usar dirección guardada',
         prefixIcon: const Icon(Icons.home_outlined),
@@ -1338,7 +1338,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<int>(
-          value: -1,
+          initialValue: -1,
           decoration: InputDecoration(
             labelText: 'Usar método guardado',
             prefixIcon: const Icon(Icons.credit_card_outlined),

@@ -18,7 +18,8 @@ class CategoryService extends GetxController {
 
   Future<String> getApiUrl() async {
     await dotenv.load();
-    return dotenv.env['API_URL'] ?? 'http://localhost:8080';
+    // Default tracks the host-mapped backend port (AGENTS.md: 5200).
+    return dotenv.env['API_URL'] ?? 'http://localhost:5200';
   }
 
   Future<void> createCategory(models.Category category) async {

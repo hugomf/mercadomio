@@ -52,7 +52,7 @@ class CompareApp extends StatelessWidget {
     Get.put(ProductService());
     CartService(); // ensures singleton; cartId forced to seeded cart
     final apiUrl = const String.fromEnvironment('API_URL',
-        defaultValue: 'http://localhost:8080');
+        defaultValue: 'http://localhost:5200');
     Get.put(OrderService(baseUrl: apiUrl));
 
     late final Widget page;

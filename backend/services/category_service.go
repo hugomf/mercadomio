@@ -136,9 +136,18 @@ type CategoryNode struct {
 // GetCategoryTree returns the full category hierarchy with hydrated children.
 func (s *categoryService) GetCategoryTree(ctx context.Context) ([]*CategoryNode, error) {
 	// Get all root categories (no parent), ordered by name for a stable UI.
+	// NOTE: ParentID is stored with `bson:"parentId,omitempty"`, so root docs
+	// most often have NO parentId field at all — not an explicit null.
+	// Querying `{"parentId": nil}` only matches explicit nulls and misses
+	// field-absent docs, returning an empty tree. Match both cases.
 	cursor, err := s.collection.Find(
 		ctx,
-		bson.M{"parentId": nil},
+		bson.M{
+			"$or": []bson.M{
+				{"parentId": bson.M{"$exists": false}},
+				{"parentId": nil},
+			},
+		},
 		options.Find().SetSort(bson.D{{Key: "name", Value: 1}}),
 	)
 	if err != nil {

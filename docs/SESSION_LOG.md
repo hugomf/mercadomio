@@ -827,3 +827,20 @@ Open items: Gitea registry auth for `gitea.sonnora.mx/sonnora-mx/userbrew/userbr
 - GetX snackbars throw "No Overlay widget found" in widget tests — avoid
   triggering them by ensuring mocked responses match what services parse
   (cart expects object, products expects `{data,total}`, lists elsewhere).
+
+## 2026-09-12 — Stack recovery after port migration + platform cutover
+
+Context: user reported products/categories not showing. Entire local stack (mongo, redis, backend) was down. Identical failure class to 2026-08-15 incident (mongo/redis down → empty screens).
+
+Root causes: (1) stack not running after 5200 port migration + platform cutover; (2) `local.env` stale config from 3 migrations (Redis port drift, imgvault→mediavault rename); (3) native mongod not auto-started (brew formula missing plist on macOS); (4) source in zsh doesn't export vars (godotenv falls back to .env, not local.env).
+
+Changes:
+- `backend/local.env`: `REDIS_ADDR` → `localhost:5212` (docker-compose redis), `IMGVAULT_URL` → `http://localhost:28081` (mediavault successor)
+- Started native mongod: `nohup mongod --dbpath /opt/homebrew/var/mongodb --bind_ip 127.0.0.1 --port 27017 &` (brew services broken on this macOS + mongod v8.2.1, --fork unsupported)
+- Started redis via docker compose: `docker compose -f docker/docker-compose.yml --env-file docker/.env up -d redis` (host 5212 → 6379)
+- Started backend: `set -a && source local.env && set +a && nohup go run . &` (sets vars for godotenv + shell)
+- Started frontend: `flutter run -d web-server --web-port=5201` on localhost:5201
+
+Verified: `GET /health` 200, `GET /api/categories` → 7 categories, `GET /api/products?page=1` → 38 products, `go test ./...` → 44 passed, `flutter analyze` clean, frontend serves at localhost:5201.
+
+Open items: admin console still hardcodes `localhost:8080` (dead post-migration); `docker-compose.yml` references old imgvault-server on default network only; docker-compose infra network join incomplete.

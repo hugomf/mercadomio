@@ -2,9 +2,9 @@
 #
 # Start the Mercado Mío backend server (Go/Fiber).
 #
-# Loads backend/local.env, brings up the full dependent stack via
-# scripts/docker-up.sh (postgres, mongo, redis, directus) with healthchecks,
-# then runs the backend with `go run .`.
+# Loads backend/local.env, brings up the dependent stack via
+# scripts/docker-up.sh (docker Redis on :5212 + verifies native mongod :27017,
+# which holds the catalog), then runs the backend with `go run .`.
 #
 # Usage:
 #   ./scripts/start.sh
@@ -26,7 +26,7 @@ if [[ -f local.env ]]; then
   set +a
   echo "Loaded local.env"
 else
-  echo "Warning: backend/local.env not found, using defaults (localhost:27017 / 6379 / 5200)"
+  echo "Warning: backend/local.env not found, using defaults (localhost:27017 / 5212 / 5200)"
 fi
 
 if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then

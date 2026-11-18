@@ -10,7 +10,7 @@ class AdminInventoryService {
   final String? authToken;
 
   AdminInventoryService({
-    this.baseUrl = 'http://localhost:8080',
+    this.baseUrl = 'http://localhost:5200',
     this.authToken,
   });
 
@@ -56,7 +56,7 @@ class AdminInventoryService {
       'name': name,
       'basePrice': basePrice,
       'sku': sku,
-      if (imageUrl != null) 'imageUrl': imageUrl,
+      'imageUrl': ?imageUrl,
       if (variants != null) 'variants': variants.map((v) => v.toJson()).toList(),
     };
     final response = await http.post(
@@ -110,7 +110,7 @@ class AdminCategoryService {
   final String? authToken;
 
   AdminCategoryService({
-    this.baseUrl = 'http://localhost:8080',
+    this.baseUrl = 'http://localhost:5200',
     this.authToken,
   });
 
@@ -140,7 +140,7 @@ class AdminCategoryService {
   }) async {
     final body = <String, dynamic>{
       'name': name,
-      if (description != null) 'description': description,
+      'description': ?description,
     };
     final response = await http.post(
       Uri.parse('$baseUrl/api/categories'),
@@ -157,7 +157,7 @@ class AdminCategoryService {
   Future<Category> updateCategory(String id, String name, String? description) async {
     final body = <String, dynamic>{
       'name': name,
-      if (description != null) 'description': description,
+      'description': ?description,
     };
     final response = await http.put(
       Uri.parse('$baseUrl/api/categories/$id'),
