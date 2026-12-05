@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:admin_console/screens/catalog_management.dart';
 import 'package:admin_console/screens/inventory_screen.dart';
 import 'package:admin_console/screens/pricing_screen.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/product.dart';
 import '../services/admin_inventory_service.dart';
 import '../widgets/navigation_drawer.dart' as custom;
