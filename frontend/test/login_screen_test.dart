@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import 'package:frontend/services/auth_service.dart';
-import 'package:frontend/theme.dart';
 import 'package:frontend/widgets/login_screen.dart';
 
 void main() {
@@ -18,7 +17,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       GetMaterialApp(
-        theme: AppTheme.light,
+        theme: ThemeData(),
         home: const LoginScreen(),
       ),
     );
