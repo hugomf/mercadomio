@@ -1,0 +1,40 @@
+# userbrew blueprint — MercadoMío M2M (B2B image storage)
+#
+# Provisions the machine identity the MercadoMío backend uses to store product
+# images in MediaVault. Replaces the shared MEDIAVAULT_API_KEY (plan A5).
+#
+# Apply (platform bootstrap):
+#   jq -Rs '{yaml: .}' mercadomio-m2m.yaml \
+#     | curl -X POST "$USERBREW_URL/admin/blueprints/apply" \
+#         -H "Authorization: Bearer $ADMIN_TOKEN" \
+#         -H 'Content-Type: application/json' --data-binary @-
+#
+# The apply response emits the confidential client's client_secret and the
+# break-glass api key raw value (one-time). Wire them into the backend env:
+#   IMGVAULT_CLIENT_ID=<app client id>
+#   IMGVAULT_CLIENT_SECRET=<client_secret from apply response>
+#   IMGVAULT_API_KEY=<raw key from apply response>   # break-glass only
+global:
+  app:
+    name: "mercadomio"
+    provider_type: api_key
+    visibility: assigned
+    oauth_client:
+      grant_types: [client_credentials]
+      response_types: [code]
+      scopes: [mediavault.images.write]
+      require_pkce: false
+      is_public: false
+  api_keys:
+    - name: "mercadomio-breakglass"
+      user: mercadomio
+      env_var: IMGVAULT_API_KEY
+  users:
+    - username: mercadomio
+      email: "mercadomio@sonnora.mx"
+      display_name: "MercadoMío Backend"
+app:
+  name: "mercadomio"
+  provider_type: api_key
+  provider_config:
+    grant_types: [client_credentials]

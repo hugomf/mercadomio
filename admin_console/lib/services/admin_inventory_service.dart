@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'admin_auth_service.dart';
 import 'package:http/http.dart' as http;
 import '../models/category.dart';
@@ -90,6 +91,48 @@ class AdminInventoryService {
     );
     if (response.statusCode != 200) {
       throw Exception(_errorMessage(response, 'Failed to update stock'));
+    }
+  }
+
+  // POST /api/imgvault/upload — upload a product image through the backend
+  // proxy (multipart). Returns the stored image UUID to persist on the product.
+  Future<String> uploadImage(Uint8List bytes, String filename) async {
+    final token = authToken ?? AdminAuthService.instance.token;
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$baseUrl/api/imgvault/upload'),
+    );
+    if (token != null) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    request.files.add(http.MultipartFile.fromBytes(
+      'file',
+      bytes,
+      filename: filename,
+      contentType: http.MediaType('image', 'jpeg'),
+    ));
+    final streamed = await request.send();
+    final response = await http.Response.fromStream(streamed);
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final id = data['id'] as String? ?? '';
+      if (id.isEmpty) {
+        throw Exception('Upload response missing image id');
+      }
+      return id;
+    }
+    throw Exception(_errorMessage(response, 'Failed to upload image'));
+  }
+
+  // PUT /api/products/:id — persist the stored image UUID on the product.
+  Future<void> updateProductImage(String productId, String imageUrl) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/api/products/$productId'),
+      headers: _headers,
+      body: jsonEncode({'imageUrl': imageUrl}),
+    );
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      throw Exception(_errorMessage(response, 'Failed to update product image'));
     }
   }
 

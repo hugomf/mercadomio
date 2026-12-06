@@ -182,34 +182,32 @@ class _StorefrontWidgetState extends State<StorefrontWidget> {
     );
   }
 
-  /// \"Ofertas de la semana\" section header matching the Stitch design:
-  /// a fire icon, the title and a \"Ver todas\" action.
+  /// "Ofertas de la semana" section header matching the Stitch design:
+  /// a fire icon, the title and a "Ver todas" action.
   Widget _buildOffersHeader(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Expanded(
-      child: Row(
-        children: [
-          Icon(Icons.local_fire_department, color: colorScheme.tertiary),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              'Ofertas de la semana',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: widget.isMobile ? 20 : 22,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-              ),
+    return Row(
+      children: [
+        Icon(Icons.local_fire_department, color: colorScheme.tertiary),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            'Ofertas de la semana',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: widget.isMobile ? 20 : 22,
+              fontWeight: FontWeight.bold,
+              color: colorScheme.onSurface,
             ),
           ),
-          const Spacer(),
-          TextButton(
-            onPressed: _categoryService.clearSelectedCategories,
-            child: const Text('Ver todas'),
-          ),
-        ],
-      ),
+        ),
+        const Spacer(),
+        TextButton(
+          onPressed: _categoryService.clearSelectedCategories,
+          child: const Text('Ver todas'),
+        ),
+      ],
     );
   }
 
@@ -877,7 +875,7 @@ class _OffersGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 1100 ? 4 : 2;
-        final aspect = columns == 4 ? 0.68 : 0.62;
+        final aspect = columns == 4 ? 0.58 : 0.55;
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -1026,7 +1024,7 @@ class _OfferCardState extends State<_OfferCard> {
                     const SizedBox(height: 6),
                     Text(
                       name,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: widget.isCompact ? 13 : 14,
@@ -1035,30 +1033,31 @@ class _OfferCardState extends State<_OfferCard> {
                         height: 1.3,
                       ),
                     ),
-                    const Spacer(),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '\$${originalPrice.toStringAsFixed(2)}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colorScheme.outline,
-                                decoration: TextDecoration.lineThrough,
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '\$${originalPrice.toStringAsFixed(2)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: colorScheme.outline,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
                               ),
-                            ),
-                            Text(
-                              '\$${salePrice.toStringAsFixed(2)}',
-                              style: TextStyle(
-                                fontSize: widget.isCompact ? 16 : 18,
-                                fontWeight: FontWeight.bold,
-                                color: colorScheme.onSurface,
+                              Text(
+                                '\$${salePrice.toStringAsFixed(2)}',
+                                style: TextStyle(
+                                  fontSize: widget.isCompact ? 16 : 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.onSurface,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         // Add to cart button (circular)
                         InkWell(

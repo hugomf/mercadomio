@@ -1,85 +1,117 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
 
+import '../auth/inline_auth_service.dart';
 import '../models/user.dart';
-import 'oidc_flow.dart';
 
+/// MercadoMío's auth service. The app owns its login and registration pages
+/// (inline enrollment); UserBrew verifies credentials, runs MFA/enrollment and
+/// issues the OIDC code that is exchanged for the JWT used against the
+/// mercadomio backend.
+///
+/// Public API is kept stable so the rest of the app (profile, addresses,
+/// wishlist, cart, checkout) keeps working unchanged.
 class AuthService extends GetxService {
   static AuthService get to => Get.find();
 
-  final Rx<User?> _currentUser = Rx<User?>(null);
-  final RxString _token = ''.obs;
-  final RxBool _isLoading = false.obs;
-
-  OidcFlow? _flow;
+  final _currentUser = Rx<User?>(null);
+  final _isLoading = false.obs;
   final _storage = GetStorage('auth');
 
-  User? get currentUser => _currentUser.value;
-  String? get token => _token.value;
-  bool get isAuthenticated => _token.isNotEmpty && _currentUser.value != null;
-  bool get isLoading => _isLoading.value;
+  // Inline auth (owns login/registration/token storage). Lazy so tests that
+  // only render widgets (without a full auth stack) keep working.
+  InlineAuthService? _inline;
+  InlineAuthService get inline =>
+      _inline ??= Get.find<InlineAuthService>();
 
   // TEMP: used only by the screenshot compare entry point to inject a test token.
-  void setTokenForCompare(String t) => _token.value = t;
+  String? _tokenForCompare;
 
-  Future<String> _getApiUrl() async {
-    await dotenv.load();
-    // Default tracks the host-mapped backend port (AGENTS.md: 5200).
-    return dotenv.env['API_URL'] ?? 'http://localhost:5200';
-  }
+  /// TEMP: used only by the screenshot compare entry point to inject a test token.
+  void setTokenForCompare(String t) => _tokenForCompare = t;
 
-  OidcConfig get _oidcConfig {
-    return OidcConfig(
-      issuer: dotenv.env['USERBREW_ISSUER'] ?? 'http://localhost:8090',
-      clientId: dotenv.env['USERBREW_CLIENT_ID'] ?? 'mercadomio-storefront',
-      redirectUri:
-          dotenv.env['USERBREW_REDIRECT_URI'] ?? 'http://localhost:5201/auth/callback',
-    );
-  }
-
-  OidcFlow get flow {
-    _flow ??= OidcFlow(
-      config: _oidcConfig,
-      httpClient: http.Client(),
-      openBrowser: (uri) async {
-        if (!await launchUrl(uri, webOnlyWindowName: '_self')) {
-          throw const OidcException('No se pudo abrir el navegador');
-        }
-      },
-    );
-    return _flow!;
-  }
+  User? get currentUser => _currentUser.value;
+  String? get token => _tokenForCompare ?? _inline?.tokens?.accessToken;
+  bool get isAuthenticated =>
+      (_tokenForCompare ?? '').isNotEmpty || (_inline?.isAuthenticated ?? false);
+  bool get isLoading => _isLoading.value || (_inline?.isBusy ?? false);
 
   Map<String, String> get authHeaders {
-    if (token != null && token!.isNotEmpty) {
+    final t = token;
+    if (t != null && t.isNotEmpty) {
       return {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
+        'Authorization': 'Bearer $t',
       };
     }
     return {'Content-Type': 'application/json'};
   }
 
-  /// Redirects the browser to the userbrew hosted login UI.
-  Future<bool> login() async {
+  @override
+  void onInit() {
+    super.onInit();
+    // Register the inline auth dependency if present (production always puts
+    // it before AuthService). Tests that only render widgets may skip it.
+    if (Get.isRegistered<InlineAuthService>()) {
+      _inline = Get.find<InlineAuthService>();
+      // When the inline flow establishes a session, load the mercadomio profile
+      // from the backend so currentUser reflects the logged-in customer.
+      ever(_inline!.statusRx, (_) async {
+        if (_inline!.isAuthenticated) {
+          await getProfile();
+        }
+      });
+    }
+    unawaited(_restoreSessionIfNeeded());
+  }
+
+  Future<void> _restoreSessionIfNeeded() async {
+    // InlineAuthService.bootstrap() already restores the stored session. If it
+    // ended authenticated, ensure the mercadomio profile is loaded.
+    if (_inline != null && _inline!.isAuthenticated) {
+      await getProfile();
+    }
+  }
+
+  /// Password login: posts credentials to UserBrew, then completes OIDC via the
+  /// mercadomio://auth/callback deep link (mobile) or /auth/callback (web).
+  Future<void> login({
+    required String identifier,
+    required String password,
+  }) async {
+    _isLoading.value = true;
     try {
-      _isLoading.value = true;
-      await flow.startLogin();
-      return true;
-    } on OidcException catch (e) {
-      throw e.message;
+      await inline.signInWithPassword(
+        identifier: identifier,
+        password: password,
+      );
+    } catch (e) {
+      rethrow;
     } finally {
       _isLoading.value = false;
     }
   }
 
-  /// Handles the /auth/callback redirect: exchanges the code, persists the
-  /// session and loads the profile from the backend (which upserts the user).
+  /// Social (Google) login: opens the system browser to UserBrew with
+  /// login_hint=google; the callback deep link completes enrollment/login.
+  Future<void> loginWithGoogle() async {
+    _isLoading.value = true;
+    try {
+      await inline.signInWithSocial();
+    } catch (e) {
+      rethrow;
+    } finally {
+      _isLoading.value = false;
+    }
+  }
+
+  /// Handles the web /auth/callback redirect (code/state/error query params).
+  /// Mobile uses app_links instead.
   Future<bool> handleCallback({
     String? code,
     String? state,
@@ -87,64 +119,53 @@ class AuthService extends GetxService {
   }) async {
     try {
       _isLoading.value = true;
-
-      final session =
-          await flow.handleCallback(code: code, state: state, error: error);
-
-      _token.value = session.accessToken;
-      _storage.write('accessToken', session.accessToken);
-      _storage.write('refreshToken', session.refreshToken);
-
-      final profile = await getProfile();
-      return profile != null;
-    } on OidcException catch (e) {
-      throw e.message;
+      if (error != null && error.isNotEmpty) {
+        throw _InlineAuthException('Login cancelado por el proveedor: $error');
+      }
+      final uri = Uri.parse('http://localhost:5201/auth/callback').replace(
+        queryParameters: {
+          if (code != null && code.isNotEmpty) 'code': code,
+          if (state != null && state.isNotEmpty) 'state': state,
+          if (error != null && error.isNotEmpty) 'error': error,
+        }..removeWhere((_, v) => v == null),
+      );
+      await inline.handleDeepLink(uri);
+      return inline.isAuthenticated;
+    } catch (e) {
+      rethrow;
     } finally {
       _isLoading.value = false;
     }
   }
 
   Future<bool> logout() async {
-    // Clear local auth data
     await _clearAuthData();
-
     try {
-      final apiUrl = await _getApiUrl();
-      await http.get(
-        Uri.parse('$apiUrl/api/auth/profile'),
-        headers: {'Content-Type': 'application/json'},
-      );
+      await inline.signOut();
     } catch (_) {
       // Ignore backend errors during logout.
     }
-
     return true;
   }
 
   Future<User?> getProfile() async {
     if (!isAuthenticated) return null;
-
     try {
       final apiUrl = await _getApiUrl();
-
       final response = await http.get(
         Uri.parse('$apiUrl/api/auth/profile'),
         headers: authHeaders,
       );
-
-      final responseData = json.decode(response.body);
-
+      final responseData = jsonDecode(response.body);
       if (response.statusCode == 200 && responseData['success'] == true) {
         final user = User.fromJson(responseData['user']);
         _currentUser.value = user;
         return user;
       } else {
-        // Token might be invalid, clear auth data
         await _clearAuthData();
         return null;
       }
     } catch (e) {
-      // If request fails, treat as unauthenticated
       await _clearAuthData();
       return null;
     }
@@ -152,19 +173,15 @@ class AuthService extends GetxService {
 
   Future<bool> updateProfile(Map<String, dynamic> updates) async {
     if (!isAuthenticated) return false;
-
     try {
       _isLoading.value = true;
       final apiUrl = await _getApiUrl();
-
       final response = await http.put(
         Uri.parse('$apiUrl/api/auth/profile'),
         headers: authHeaders,
-        body: json.encode(updates),
+        body: jsonEncode(updates),
       );
-
-      final responseData = json.decode(response.body);
-
+      final responseData = jsonDecode(response.body);
       if (response.statusCode == 200 && responseData['success'] == true) {
         final updatedUser = User.fromJson(responseData['user']);
         _currentUser.value = updatedUser;
@@ -181,29 +198,24 @@ class AuthService extends GetxService {
 
   Future<bool> verifyToken() async {
     if (!isAuthenticated) return false;
-
     try {
       final apiUrl = await _getApiUrl();
-
       final response = await http.get(
         Uri.parse('$apiUrl/api/auth/verify'),
         headers: authHeaders,
       );
-
-      final responseData = json.decode(response.body);
-
+      final responseData = jsonDecode(response.body);
       return response.statusCode == 200 &&
-             responseData['success'] == true &&
-             responseData['user'] != null;
-
+          responseData['success'] == true &&
+          responseData['user'] != null;
     } catch (e) {
       return false;
     }
   }
 
   Future<void> _clearAuthData() async {
-    _token.value = '';
     _currentUser.value = null;
+    _tokenForCompare = null;
     await _storage.remove('accessToken');
     await _storage.remove('refreshToken');
   }
@@ -212,25 +224,21 @@ class AuthService extends GetxService {
   Future<void> init() async {
     final stored = _storage.read<String>('accessToken');
     if (stored != null && stored.isNotEmpty) {
-      _token.value = stored;
+      _tokenForCompare = stored;
       await getProfile();
     }
   }
 
-  // User shopping profile methods
+  // User shopping profile methods (unchanged; read token from inline service).
   Future<List<Map<String, dynamic>>> getUserAddresses() async {
     if (!isAuthenticated) return [];
-
     try {
       final apiUrl = await _getApiUrl();
-
       final response = await http.get(
         Uri.parse('$apiUrl/api/auth/addresses'),
         headers: authHeaders,
       );
-
-      final responseData = json.decode(response.body);
-
+      final responseData = jsonDecode(response.body);
       if (response.statusCode == 200 && responseData['success'] == true) {
         return List<Map<String, dynamic>>.from(responseData['addresses'] ?? []);
       } else {
@@ -243,19 +251,15 @@ class AuthService extends GetxService {
 
   Future<bool> addUserAddress(Map<String, dynamic> addressData) async {
     if (!isAuthenticated) return false;
-
     try {
       _isLoading.value = true;
       final apiUrl = await _getApiUrl();
-
       final response = await http.post(
         Uri.parse('$apiUrl/api/auth/addresses'),
         headers: authHeaders,
-        body: json.encode(addressData),
+        body: jsonEncode(addressData),
       );
-
-      final responseData = json.decode(response.body);
-
+      final responseData = jsonDecode(response.body);
       if (response.statusCode == 201 && responseData['success'] == true) {
         return true;
       } else {
@@ -270,17 +274,13 @@ class AuthService extends GetxService {
 
   Future<List<Map<String, dynamic>>> getUserPaymentMethods() async {
     if (!isAuthenticated) return [];
-
     try {
       final apiUrl = await _getApiUrl();
-
       final response = await http.get(
         Uri.parse('$apiUrl/api/auth/payment-methods'),
         headers: authHeaders,
       );
-
-      final responseData = json.decode(response.body);
-
+      final responseData = jsonDecode(response.body);
       if (response.statusCode == 200 && responseData['success'] == true) {
         return List<Map<String, dynamic>>.from(responseData['paymentMethods'] ?? []);
       } else {
@@ -293,19 +293,15 @@ class AuthService extends GetxService {
 
   Future<bool> addUserPaymentMethod(Map<String, dynamic> paymentMethodData) async {
     if (!isAuthenticated) return false;
-
     try {
       _isLoading.value = true;
       final apiUrl = await _getApiUrl();
-
       final response = await http.post(
         Uri.parse('$apiUrl/api/auth/payment-methods'),
         headers: authHeaders,
-        body: json.encode(paymentMethodData),
+        body: jsonEncode(paymentMethodData),
       );
-
-      final responseData = json.decode(response.body);
-
+      final responseData = jsonDecode(response.body);
       if (response.statusCode == 201 && responseData['success'] == true) {
         return true;
       } else {
@@ -320,17 +316,13 @@ class AuthService extends GetxService {
 
   Future<List<String>> getUserWishlist() async {
     if (!isAuthenticated) return [];
-
     try {
       final apiUrl = await _getApiUrl();
-
       final response = await http.get(
         Uri.parse('$apiUrl/api/auth/wishlist'),
         headers: authHeaders,
       );
-
-      final responseData = json.decode(response.body);
-
+      final responseData = jsonDecode(response.body);
       if (response.statusCode == 200 && responseData['success'] == true) {
         return List<String>.from(responseData['wishlist'] ?? []);
       } else {
@@ -343,17 +335,14 @@ class AuthService extends GetxService {
 
   Future<bool> addToWishlist(String productId) async {
     if (!isAuthenticated) return false;
-
     try {
+      _isLoading.value = true;
       final apiUrl = await _getApiUrl();
-
       final response = await http.post(
         Uri.parse('$apiUrl/api/auth/wishlist/$productId'),
         headers: authHeaders,
       );
-
-      final responseData = json.decode(response.body);
-
+      final responseData = jsonDecode(response.body);
       if (response.statusCode == 200 && responseData['success'] == true) {
         return true;
       } else {
@@ -361,22 +350,21 @@ class AuthService extends GetxService {
       }
     } catch (e) {
       throw e.toString();
+    } finally {
+      _isLoading.value = false;
     }
   }
 
   Future<bool> removeFromWishlist(String productId) async {
     if (!isAuthenticated) return false;
-
     try {
+      _isLoading.value = true;
       final apiUrl = await _getApiUrl();
-
       final response = await http.delete(
         Uri.parse('$apiUrl/api/auth/wishlist/$productId'),
         headers: authHeaders,
       );
-
-      final responseData = json.decode(response.body);
-
+      final responseData = jsonDecode(response.body);
       if (response.statusCode == 200 && responseData['success'] == true) {
         return true;
       } else {
@@ -384,6 +372,21 @@ class AuthService extends GetxService {
       }
     } catch (e) {
       throw e.toString();
+    } finally {
+      _isLoading.value = false;
     }
   }
+
+  Future<String> _getApiUrl() async {
+    await dotenv.load();
+    return dotenv.env['API_URL'] ?? 'http://localhost:5200';
+  }
+}
+
+/// Thrown when the inline auth layer cannot reach UserBrew.
+class _InlineAuthException implements Exception {
+  const _InlineAuthException(this.message);
+  final String message;
+  @override
+  String toString() => message;
 }

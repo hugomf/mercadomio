@@ -49,6 +49,14 @@ dependencies:
   # Open external URLs (Conekta hosted checkout)
   url_launcher: ^6.2.1
 
+  # Receives the `mercadomio://auth/callback` deep links on iOS/Android.
+  app_links: ^7.2.2
+
+  # Persists the session, PKCE verifier and pending enrollment across the
+  # browser round-trip (Keychain iOS, EncryptedSharedPreferences Android,
+  # WebCrypto/localStorage web).
+  flutter_secure_storage: ^9.2.2
+
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8

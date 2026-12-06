@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:responsive_framework/responsive_framework.dart';
 import 'services/cart_controller.dart';
 import 'services/config_service.dart';
 import 'services/category_service.dart';
 import 'services/auth_service.dart';
 import 'services/product_service.dart';
+import 'auth/inline_auth_service.dart';
 import 'widgets/product_listing_widget.dart';
 import 'widgets/cart_screen.dart';
 import 'widgets/cart_icon.dart';
 import 'widgets/auth_guard.dart';
 import 'widgets/auth_callback_screen.dart';
+import 'widgets/enrollment_screen.dart';
 import 'widgets/order_history_screen.dart';
 import 'widgets/wishlist_screen.dart';
 import 'widgets/storefront_widget.dart';
@@ -36,7 +39,20 @@ class MyApp extends StatelessWidget {
       title: 'Mercadomio',
       theme: ThemeData(),
       builder: (context, child) => ResponsiveBreakpoints.builder(
-        child: child!,
+        child: mui.Theme(
+          data: mui.ThemeData.fallback(),
+          child: mui.Material(
+            child: Localizations(
+              locale: const Locale('en'),
+              delegates: const [
+                DefaultMaterialLocalizations.delegate,
+                mui.DefaultMaterialLocalizations.delegate,
+                DefaultWidgetsLocalizations.delegate,
+              ],
+              child: child!,
+            ),
+          ),
+        ),
         breakpoints: [
           const Breakpoint(start: 0, end: 450, name: MOBILE),
           const Breakpoint(start: 451, end: 800, name: TABLET),
@@ -47,6 +63,7 @@ class MyApp extends StatelessWidget {
       home: const MainScreen(),
       getPages: [
         GetPage(name: '/auth/callback', page: () => const AuthCallbackScreen()),
+        GetPage(name: '/enrollment', page: () => const EnrollmentScreen()),
         GetPage(name: '/wishlist', page: () => const WishlistScreen()),
       ],
     );
@@ -67,6 +84,7 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     Get.put(CartController());
+    Get.put(InlineAuthService());
     Get.put(ConfigService());
     Get.put(CategoryService());
     Get.put(AuthService());

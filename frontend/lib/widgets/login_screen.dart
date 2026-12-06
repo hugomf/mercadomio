@@ -1,19 +1,15 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../services/auth_service.dart';
 import '../theme.dart';
 import 'footer.dart';
+import 'enrollment_screen.dart';
 
-/// Login screen matching the Stitch mocks:
-/// — Desktop (`login-desktop.html`): brand header (logo + wordmark) above a
-///   440px card (title "Iniciar sesión" + subtitle), primary CTA, divider
-///   "o" and an outlined "Crear cuenta nueva" CTA, with the app footer.
-/// — Mobile (`login.html`): "¡Hola!" brand header above a card with a
-///   primary→secondary gradient accent bar, the same CTAs and the footer.
-///
-/// Auth stays as decided in the userbrew OIDC design: both CTAs redirect to
-/// the userbrew hosted UI (password / Google / registration), so no native
-/// email/password form is rendered.
+/// Login screen: mercadomio owns the login and registration pages (inline
+/// enrollment). Credentials are posted directly to UserBrew; Google social
+/// opens the system browser and returns via the mercadomio://auth/callback deep
+/// link. No hosted-UI redirect.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -23,14 +19,25 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _authService = Get.find<AuthService>();
-  bool _isLoading = false;
+  final _identifier = TextEditingController();
+  final _password = TextEditingController();
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _identifier.dispose();
+    _password.dispose();
+    super.dispose();
+  }
 
   Future<void> _signIn() async {
-    setState(() => _isLoading = true);
     try {
-      await _authService.login();
-      // Browser navigation away from the page happens inside login().
+      await _authService.login(
+        identifier: _identifier.text.trim(),
+        password: _password.text,
+      );
     } catch (e) {
+      if (!mounted) return;
       Get.snackbar(
         'Error',
         e.toString(),
@@ -38,8 +45,21 @@ class _LoginScreenState extends State<LoginScreen> {
         backgroundColor: Get.theme.colorScheme.error,
         colorText: Get.theme.colorScheme.onError,
       );
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    try {
+      await _authService.loginWithGoogle();
+    } catch (e) {
+      if (!mounted) return;
+      Get.snackbar(
+        'Error',
+        e.toString(),
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: Get.theme.colorScheme.error,
+        colorText: Get.theme.colorScheme.onError,
+      );
     }
   }
 
@@ -56,35 +76,27 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: colorScheme.surfaceContainerLow,
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildBrandHeader(colorScheme),
-                      const SizedBox(height: 32),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440),
-                        child: _buildDesktopCard(colorScheme),
-                      ),
-                    ],
-                  ),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildBrandHeader(colorScheme),
+                const SizedBox(height: 32),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: _buildDesktopCard(colorScheme),
                 ),
-              ),
+              ],
             ),
-            const Footer(),
-          ],
+          ),
         ),
       ),
+      bottomNavigationBar: const Footer(),
     );
   }
 
-  /// Centered logo + wordmark row, matching the mock's `w-12` logo and
-  /// `text-3xl font-black text-primary tracking-tight` wordmark.
   Widget _buildBrandHeader(ColorScheme colorScheme) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -140,14 +152,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
           ),
           const SizedBox(height: 24),
-          _buildPrimaryButton(colorScheme, radius: 8),
+          _buildGoogleButton(colorScheme, radius: 8),
+          const SizedBox(height: 16),
           _buildDivider(colorScheme, 'o'),
-          _buildCreateAccountButton(
-            colorScheme,
-            radius: 8,
-            backgroundColor: Colors.transparent,
-            side: BorderSide(color: colorScheme.outline, width: 2),
-          ),
+          const SizedBox(height: 16),
+          _buildPasswordForm(colorScheme, radius: 8),
+          const SizedBox(height: 16),
+          _buildCreateAccountButton(colorScheme, radius: 8),
         ],
       ),
     );
@@ -181,7 +192,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Logo + "¡Hola!" + subtitle, matching the mobile mock's brand header.
   Widget _buildMobileBrandHeader(ColorScheme colorScheme) {
     return Column(
       children: [
@@ -212,7 +222,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Card with the gradient accent bar (`rounded-2xl`, border, soft shadow).
   Widget _buildMobileCard(ColorScheme colorScheme) {
     return Container(
       width: double.infinity,
@@ -241,16 +250,13 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildPrimaryButton(colorScheme, radius: 12),
+                _buildGoogleButton(colorScheme, radius: 12),
+                const SizedBox(height: 16),
                 _buildDivider(colorScheme, 'O'),
-                _buildCreateAccountButton(
-                  colorScheme,
-                  radius: 12,
-                  backgroundColor: colorScheme.surfaceContainerLow,
-                  side: BorderSide(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-                  ),
-                ),
+                const SizedBox(height: 16),
+                _buildPasswordForm(colorScheme, radius: 12),
+                const SizedBox(height: 16),
+                _buildCreateAccountButton(colorScheme, radius: 12),
               ],
             ),
           ),
@@ -261,30 +267,91 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // ------------------------------------------------------------ shared bits
 
-  Widget _buildPrimaryButton(ColorScheme colorScheme, {required double radius}) {
-    return FilledButton.icon(
-      onPressed: _isLoading ? null : _signIn,
-      style: FilledButton.styleFrom(
+  Widget _buildGoogleButton(ColorScheme colorScheme, {required double radius}) {
+    return OutlinedButton.icon(
+      onPressed: _authService.isLoading ? null : _signInWithGoogle,
+      icon: const Icon(Icons.login),
+      label: const Text('Continúa con Google'),
+      style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: 16),
+        backgroundColor: colorScheme.surfaceContainerLow,
+        side: BorderSide(color: colorScheme.outline, width: 2),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
         ),
       ),
-      icon: _isLoading
-          ? SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: colorScheme.onPrimary,
-              ),
-            )
-          : const Icon(Icons.login),
-      label: const Text('Iniciar sesión'),
     );
   }
 
-  /// "o" separator with lines on both sides (mock `.border-t` + label).
+  Widget _buildPasswordForm(ColorScheme colorScheme, {required double radius}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _identifier,
+          enabled: !_authService.isLoading,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(
+            labelText: 'Correo electrónico',
+            prefixIcon: const Icon(Icons.alternate_email_rounded, size: 19),
+            filled: true,
+            fillColor: colorScheme.surfaceContainerLowest,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(radius),
+              borderSide: BorderSide(color: colorScheme.outlineVariant),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _password,
+          enabled: !_authService.isLoading,
+          obscureText: _obscure,
+          autofillHints: const [AutofillHints.password],
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _signIn(),
+          decoration: InputDecoration(
+            labelText: 'Contraseña',
+            prefixIcon: const Icon(Icons.lock_outline_rounded, size: 19),
+            suffixIcon: IconButton(
+              onPressed: _authService.isLoading
+                  ? null
+                  : () => setState(() => _obscure = !_obscure),
+              icon: Icon(
+                _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                size: 19,
+              ),
+            ),
+            filled: true,
+            fillColor: colorScheme.surfaceContainerLowest,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(radius),
+              borderSide: BorderSide(color: colorScheme.outlineVariant),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        FilledButton(
+          onPressed: () {
+            if (!_authService.isLoading) _signIn();
+          },
+          child: _authService.isLoading
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: colorScheme.onPrimary,
+                  ),
+                )
+              : const Text('Iniciar sesión'),
+        ),
+      ],
+    );
+  }
+
   Widget _buildDivider(ColorScheme colorScheme, String label) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -306,20 +373,16 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Outlined "Crear cuenta nueva" CTA — also redirects to the userbrew
-  /// hosted UI, which offers the registration/enrollment flow.
   Widget _buildCreateAccountButton(
     ColorScheme colorScheme, {
     required double radius,
-    required Color backgroundColor,
-    required BorderSide side,
   }) {
     return OutlinedButton(
-      onPressed: _isLoading ? null : _signIn,
+      onPressed: _authService.isLoading ? null : () => Get.to(() => const EnrollmentScreen()),
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: 14),
-        backgroundColor: backgroundColor,
-        side: side,
+        backgroundColor: Colors.transparent,
+        side: BorderSide(color: colorScheme.outline, width: 2),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
         ),

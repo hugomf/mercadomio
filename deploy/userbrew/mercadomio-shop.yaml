@@ -1,0 +1,40 @@
+# userbrew blueprint — MercadoMío Shop (customer auth + Google enrollment)
+#
+# Provisions the customer-facing app and its Google social provider. The Flutter
+# client uses inline enrollment (demo-11): it owns the login/registration pages
+# and only relies on userbrew for credential verification, Google, and OIDC.
+#
+# Apply (platform bootstrap):
+#   jq -Rs '{yaml: .}' mercadomio-shop.yaml \
+#     | curl -X POST "$USERBREW_URL/admin/blueprints/apply" \
+#         -H "Authorization: Bearer $ADMIN_TOKEN" \
+#         -H 'Content-Type: application/json' --data-binary @-
+global:
+  settings:
+    oauth:
+      enabled: true
+  app:
+    name: "mercadomio-shop"
+    provider_type: password
+    visibility: assigned
+    allowed_oauth_providers: [google]
+    oauth_client:
+      redirect_uris:
+        - "mercadomio://auth/callback"
+        - "http://localhost:5201/auth/callback"
+      grant_types: [authorization_code, refresh_token]
+      response_types: [code]
+      scopes: [openid, profile, email]
+      require_pkce: true
+      is_public: true
+  auth_providers:
+    global:
+      organization: default
+      methods:
+        - auth_type: social
+          providers:
+            - provider: google
+              enabled: true
+              client_id: "${GOOGLE_CLIENT_ID}"
+              client_secret: "${GOOGLE_CLIENT_SECRET}"
+              scopes: [email, profile]

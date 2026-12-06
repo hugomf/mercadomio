@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
 import 'package:frontend/main.dart';
 
@@ -117,6 +118,21 @@ class _MockRequest implements HttpClientRequest {
   final Uri url;
 
   @override
+  final HttpHeaders headers = _MockHeaders();
+
+  @override
+  bool followRedirects = false;
+
+  @override
+  int maxRedirects = 5;
+
+  @override
+  int contentLength = -1;
+
+  @override
+  bool persistentConnection = false;
+
+  @override
   Uri get uri => url;
 
   @override
@@ -133,11 +149,28 @@ class _MockRequest implements HttpClientRequest {
       }),
       'total': 8,
     });
-    final body2 = jsonEncode({'categories': <Object>[]});
+    final body2 = jsonEncode(<Object>[]);
     if (url.path.contains('products')) return _MockResponse(body, -1);
     if (url.path.contains('categories')) return _MockResponse(body2, -1);
     return _MockResponse(jsonEncode({'status': 'ok'}), -1);
   }
+
+  @override
+  void add(List<int> data) {}
+
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async {
+    await for (final _ in stream) {}
+  }
+
+  @override
+  void write(Object? object) {}
+
+  @override
+  void writeAll(Iterable<Object?> objects, [String separator = '']) {}
+
+  @override
+  void writeCharCode(int charCode) {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -145,6 +178,8 @@ class _MockRequest implements HttpClientRequest {
 }
 
 void main() {
+  setUp(() => Get.testMode = true);
+
   testWidgets('Mobile storefront renders without overflow', (tester) async {
     HttpOverrides.global = _MockHttpOverrides();
     tester.view.physicalSize = const Size(390, 844);
@@ -154,6 +189,10 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+    // Let any Snackbar (GetX, 3s) auto-dismiss and settle its animation so no
+    // Timer/Ticker leaks at teardown.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
 
     expect(find.text('Mercadomio'), findsWidgets);
     expect(find.byType(Scaffold), findsWidgets);
@@ -170,6 +209,8 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
 
     expect(find.text('Mercadomio'), findsWidgets);
     expect(tester.takeException(), isNull);

@@ -43,7 +43,17 @@ func SetupRoutes(app *fiber.App, deps *RouteDependencies) {
 	if imgVaultURL == "" {
 		imgVaultURL = "http://localhost:8081"
 	}
-	imgVaultHandlers := handlers.NewImgVaultHandlers(imgVaultURL, os.Getenv("IMGVAULT_API_KEY"))
+	// Prefer a client_credentials token (machine identity) over a shared key.
+	var imgVaultTokens handlers.TokenProvider
+	if tokenURL := os.Getenv("USERBREW_TOKEN_URL"); tokenURL != "" {
+		imgVaultTokens = services.NewClientCredentialsTokenProvider(
+			tokenURL,
+			os.Getenv("IMGVAULT_CLIENT_ID"),
+			os.Getenv("IMGVAULT_CLIENT_SECRET"),
+			os.Getenv("IMGVAULT_SCOPE"),
+		)
+	}
+	imgVaultHandlers := handlers.NewImgVaultHandlers(imgVaultURL, os.Getenv("IMGVAULT_API_KEY"), imgVaultTokens)
 
 	// Initialize Directus handlers
 	directusURL := os.Getenv("DIRECTUS_URL")
@@ -64,7 +74,7 @@ func SetupRoutes(app *fiber.App, deps *RouteDependencies) {
 	SetupProductRoutes(app, productHandlers)
 	SetupCartRoutes(app, cartHandlers, deps.OidcService)
 	SetupAnalyticsRoutes(app, analyticsHandlers)
-	SetupImageRoutes(app, imageHandlers, imgVaultHandlers, directusHandlers)
+	SetupImageRoutes(app, imageHandlers, imgVaultHandlers, directusHandlers, deps.OidcService)
 	SetupCategoryRoutes(app, categoryHandlers)
 	SetupAuthRoutes(app, authHandlers, deps.OidcService)
 	SetupOrderRoutes(app, orderHandlers, deps.OidcService)

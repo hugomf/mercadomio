@@ -88,7 +88,7 @@ func main() {
 	if oidcDiscoveryURL == "" {
 		oidcDiscoveryURL = fmt.Sprintf("%s/.well-known/openid-configuration", oidcIssuer)
 	}
-	oidcAudiences := []string{"mercadomio-storefront", "mercadomio-admin"}
+	oidcAudiences := []string{"mercadomio-shop", "mercadomio-admin"}
 	if raw := os.Getenv("USERBREW_AUDIENCES"); raw != "" {
 		oidcAudiences = strings.Split(raw, ",")
 	}

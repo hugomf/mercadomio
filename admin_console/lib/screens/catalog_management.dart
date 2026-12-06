@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:admin_console/models/product.dart';
 import 'package:admin_console/services/admin_inventory_service.dart';
 import 'package:admin_console/widgets/navigation_drawer.dart' as custom;
@@ -18,6 +19,8 @@ class _CatalogManagementScreenState extends State<CatalogManagementScreen> {
   bool _loading = true;
   String? _error;
   String _query = '';
+  bool _uploading = false;
+  String? _previewImage;
 
   @override
   void initState() {
@@ -211,43 +214,88 @@ class _CatalogManagementScreenState extends State<CatalogManagementScreen> {
               children: [
                 Text('Edit Product', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: product.imageUrl.isEmpty
-                            ? const Icon(Icons.image, size: 32, color: Colors.grey)
-                            : Image.network(
-                                product.imageUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(Icons.image, size: 32, color: Colors.grey),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(product.name,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                          const SizedBox(height: 4),
-                          Text('SKU: ${product.sku}',
-                              style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                          const SizedBox(height: 4),
-                          Text('\$${product.basePrice.toStringAsFixed(2)}',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                  color: Colors.deepPurple)),
-                        ],
-                      ),
-                    ),
-                  ],
+                StatefulBuilder(
+                  builder: (context, setModalState) {
+                    final previewUrl = _previewImage ?? product.imageUrl;
+                    final uploading = _uploading;
+                    return Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: previewUrl.isEmpty
+                                ? const Icon(Icons.image, size: 32, color: Colors.grey)
+                                : Image.network(
+                                    previewUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) =>
+                                        const Icon(Icons.image, size: 32, color: Colors.grey),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(product.name,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                              const SizedBox(height: 4),
+                              Text('SKU: ${product.sku}',
+                                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                              const SizedBox(height: 4),
+                              Text('\$${product.basePrice.toStringAsFixed(2)}',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: Colors.deepPurple)),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Upload image',
+                          onPressed: () async {
+                            if (uploading) return;
+                            final messenger = ScaffoldMessenger.of(context);
+                                  final result = await FilePicker.pickFiles(
+                                    type: FileType.image,
+                                    withData: true,
+                                  );
+                                  if (result == null || result.files.isEmpty) return;
+                                  final picked = result.files.first;
+                                  final bytes = picked.bytes;
+                                  if (bytes == null) return;
+                                  setModalState(() => _uploading = true);
+                                  try {
+                                    final id = await _service.uploadImage(bytes, picked.name);
+                                    await _service.updateProductImage(product.id, id);
+                                    if (!mounted) return;
+                                    setModalState(() {
+                                      _previewImage =
+                                          '${_service.baseUrl}/api/imgvault/images/$id/variant/card';
+                                    });
+                                    _load();
+                                  } catch (e) {
+                                    messenger.showSnackBar(
+                                      SnackBar(content: Text('Upload failed: $e')),
+                                    );
+                                  } finally {
+                                    if (mounted) setModalState(() => _uploading = false);
+                                  }
+                                },
+                          icon: uploading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.upload_file),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const Divider(height: 32),
                 Expanded(

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,19 +12,28 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+// TokenProvider mints short-lived bearer tokens (client_credentials) used to
+// authenticate the backend to MediaVault.
+type TokenProvider interface {
+	Token(ctx context.Context) (string, error)
+}
+
 // ImgVaultHandlers proxies image requests to the imgvault service so the
 // storefront never talks to imgvault directly (single trusted ingress).
-// The backend authenticates to imgvault with its own API key and returns
+// The backend authenticates to imgvault with its own client_credentials token
+// (or a break-glass API key when no token provider is configured) and returns
 // only validated routes: fetching a stored image file and uploading one.
 type ImgVaultHandlers struct {
 	imgVaultURL string
 	apiKey      string
+	tokens      TokenProvider
 }
 
-func NewImgVaultHandlers(imgVaultURL, apiKey string) *ImgVaultHandlers {
+func NewImgVaultHandlers(imgVaultURL, apiKey string, tokens TokenProvider) *ImgVaultHandlers {
 	return &ImgVaultHandlers{
 		imgVaultURL: imgVaultURL,
 		apiKey:      apiKey,
+		tokens:      tokens,
 	}
 }
 
@@ -127,11 +137,11 @@ func (h *ImgVaultHandlers) ImgVaultUploadProxy(c *fiber.Ctx) error {
 
 // doRequest builds and sends a proxied request to imgvault, copying the
 // caller's content-type (so multipart uploads keep their boundary) and
-// attaching the backend's imgvault API key.
+// attaching the backend's client_credentials token (or break-glass API key).
 func (h *ImgVaultHandlers) doRequest(c *fiber.Ctx, method, target string, body []byte) (*http.Response, error) {
 	client := &http.Client{Timeout: 30 * time.Second}
 
-	req, err := http.NewRequest(method, target, nil)
+	req, err := http.NewRequestWithContext(c.UserContext(), method, target, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +155,15 @@ func (h *ImgVaultHandlers) doRequest(c *fiber.Ctx, method, target string, body [
 		req.Header.Set("Content-Type", ct)
 	}
 	req.Header.Set("User-Agent", "MercadoMio-Backend/1.0")
-	if h.apiKey != "" {
+
+	if h.tokens != nil {
+		token, terr := h.tokens.Token(c.UserContext())
+		if terr != nil {
+			return nil, fmt.Errorf("acquire imgvault token: %w", terr)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+	} else if h.apiKey != "" {
+		// Break-glass fallback when no client_credentials provider is configured.
 		req.Header.Set("Authorization", "Bearer "+h.apiKey)
 	}
 
