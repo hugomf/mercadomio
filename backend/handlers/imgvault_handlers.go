@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,29 +11,17 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-// TokenProvider mints short-lived bearer tokens (client_credentials) used to
-// authenticate the backend to MediaVault.
-type TokenProvider interface {
-	Token(ctx context.Context) (string, error)
-}
-
 // ImgVaultHandlers proxies image requests to the imgvault service so the
 // storefront never talks to imgvault directly (single trusted ingress).
-// The backend authenticates to imgvault with its own client_credentials token
-// (or a break-glass API key when no token provider is configured) and returns
-// only validated routes: fetching a stored image file and uploading one.
+// Reads are public in MediaVault and are proxied without a token. Uploads are
+// authenticated by MediaVault against userbrew's JWKS, so the backend forwards
+// the caller's bearer token (the caller's identity/sub is preserved).
 type ImgVaultHandlers struct {
 	imgVaultURL string
-	apiKey      string
-	tokens      TokenProvider
 }
 
-func NewImgVaultHandlers(imgVaultURL, apiKey string, tokens TokenProvider) *ImgVaultHandlers {
-	return &ImgVaultHandlers{
-		imgVaultURL: imgVaultURL,
-		apiKey:      apiKey,
-		tokens:      tokens,
-	}
+func NewImgVaultHandlers(imgVaultURL string) *ImgVaultHandlers {
+	return &ImgVaultHandlers{imgVaultURL: imgVaultURL}
 }
 
 // ImgVaultFileProxy proxies GET {imgvault}/api/v1/images/:id/file.
@@ -156,15 +143,11 @@ func (h *ImgVaultHandlers) doRequest(c *fiber.Ctx, method, target string, body [
 	}
 	req.Header.Set("User-Agent", "MercadoMio-Backend/1.0")
 
-	if h.tokens != nil {
-		token, terr := h.tokens.Token(c.UserContext())
-		if terr != nil {
-			return nil, fmt.Errorf("acquire imgvault token: %w", terr)
-		}
-		req.Header.Set("Authorization", "Bearer "+token)
-	} else if h.apiKey != "" {
-		// Break-glass fallback when no client_credentials provider is configured.
-		req.Header.Set("Authorization", "Bearer "+h.apiKey)
+	// Forward the caller's bearer token to MediaVault. MediaVault validates it
+	// against userbrew's JWKS (A0), so the caller's identity (`sub`) is
+	// preserved and stored as `user_id` on the uploaded image.
+	if auth := c.Get("Authorization"); auth != "" {
+		req.Header.Set("Authorization", auth)
 	}
 
 	return client.Do(req)

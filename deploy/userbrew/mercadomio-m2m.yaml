@@ -25,14 +25,6 @@ global:
       scopes: [mediavault.images.write]
       require_pkce: false
       is_public: false
-  api_keys:
-    - name: "mercadomio-breakglass"
-      user: mercadomio
-      env_var: IMGVAULT_API_KEY
-  users:
-    - username: mercadomio
-      email: "mercadomio@sonnora.mx"
-      display_name: "MercadoMío Backend"
 app:
   name: "mercadomio"
   provider_type: api_key
