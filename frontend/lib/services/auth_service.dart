@@ -21,7 +21,11 @@ class AuthService extends GetxService {
 
   final _currentUser = Rx<User?>(null);
   final _isLoading = false.obs;
-  final _storage = GetStorage('auth');
+
+  // Lazy so widget tests that never touch persistence don't require the
+  // path_provider plugin (GetStorage initializes on first use).
+  GetStorage? _storageInstance;
+  GetStorage get _storage => _storageInstance ??= GetStorage('auth');
 
   // Inline auth (owns login/registration/token storage). Lazy so tests that
   // only render widgets (without a full auth stack) keep working.
@@ -105,6 +109,25 @@ class AuthService extends GetxService {
       await inline.signInWithSocial();
     } catch (e) {
       rethrow;
+    } finally {
+      _isLoading.value = false;
+    }
+  }
+
+  /// Email/password registration: creates the UserBrew account, then signs in
+  /// and completes OIDC via the callback deep link (same as [login]).
+  Future<void> signUp({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    _isLoading.value = true;
+    try {
+      await inline.signUpWithPassword(
+        username: username,
+        email: email,
+        password: password,
+      );
     } finally {
       _isLoading.value = false;
     }

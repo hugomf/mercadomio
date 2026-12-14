@@ -1,0 +1,45 @@
+# MercadoMío local blueprint — provisions the MercadoMío application, the
+# OIDC clients used by storefront and admin console, and the admin user, in
+# the local userbrew sidecar.
+#
+# Engine format (global:). Idempotent: reuses entities by name, never deletes.
+# Applied automatically by userbrew via USERBREW_BLUEPRINT_FILE (auto-bootstrap,
+# USERBREW_BOOTSTRAP=1) and/or manually via /admin/blueprints/apply.
+# Env vars are interpolated server-side from the container env (docker/.env +
+# docker/.env.local).
+#
+# NOTE: the blueprint engine does not yet support creating top-level `roles`
+# blocks, so the admin user is assigned to the `admin` role that setup/complete
+# creates automatically.
+
+global:
+  app:
+    name: "mercadomio"
+    launch_url: "${APP_ORIGIN:-http://localhost:5201}"
+    provider_type: "password"
+    visibility: "assigned"
+    registration_enabled: true
+
+  oauth_clients:
+    - name: "mercadomio-storefront"
+      redirect_uris: ["${STOREFRONT_REDIRECT:-http://localhost:5201/auth/callback}"]
+      allowed_origins: ["${APP_ORIGIN:-http://localhost:5201}"]
+      require_pkce: true
+      is_public: true
+      scopes: [openid, profile, email, offline_access]
+    - name: "mercadomio-admin"
+      redirect_uris: ["${ADMIN_REDIRECT:-http://localhost:5202/auth/callback}"]
+      allowed_origins: ["${APP_ORIGIN:-http://localhost:5201}"]
+      require_pkce: true
+      is_public: true
+      scopes: [openid, profile, email, offline_access]
+
+  users:
+    - username: "mercadomio-admin"
+      email: "${USERBREW_ADMIN_EMAIL:-admin@mercadomio.mx}"
+      display_name: "MercadoMío Admin"
+      password: "${USERBREW_ADMIN_PASSWORD}"
+      status: "active"
+      roles: [admin]
+
+  api_keys: []

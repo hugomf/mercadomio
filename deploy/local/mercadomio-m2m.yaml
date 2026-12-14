@@ -1,11 +1,11 @@
-# userbrew blueprint — MercadoMío M2M (B2B image storage)
+# userbrew blueprint — MercadoMío M2M (B2B image storage) — LOCAL
 #
 # Provisions the machine identity the MercadoMío backend uses to store product
 # images in MediaVault. Replaces the shared MEDIAVAULT_API_KEY (plan A5).
 #
 # Apply (platform bootstrap):
-#   jq -Rs '{yaml: .}' mercadomio-m2m.yaml \
-#     | curl -X POST "$USERBREW_URL/admin/blueprints/apply" \
+#   jq -Rs '{yaml: .}' deploy/local/mercadomio-m2m.yaml \
+#     | curl -X POST "${USERBREW_URL:-http://localhost:8090}/admin/blueprints/apply" \
 #         -H "Authorization: Bearer $ADMIN_TOKEN" \
 #         -H 'Content-Type: application/json' --data-binary @-
 #

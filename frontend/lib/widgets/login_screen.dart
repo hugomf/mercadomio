@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import '../services/auth_service.dart';
 import '../theme.dart';
 import 'footer.dart';
-import 'enrollment_screen.dart';
+import 'register_screen.dart';
 
 /// Login screen: mercadomio owns the login and registration pages (inline
 /// enrollment). Credentials are posted directly to UserBrew; Google social
@@ -378,7 +378,7 @@ class _LoginScreenState extends State<LoginScreen> {
     required double radius,
   }) {
     return OutlinedButton(
-      onPressed: _authService.isLoading ? null : () => Get.to(() => const EnrollmentScreen()),
+      onPressed: _authService.isLoading ? null : () => Get.to(() => const RegisterScreen()),
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: 14),
         backgroundColor: Colors.transparent,

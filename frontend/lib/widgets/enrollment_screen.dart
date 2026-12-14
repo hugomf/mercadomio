@@ -35,8 +35,8 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
   @override
   Widget build(BuildContext context) {
     final session = _session;
-    if (session == null) return const SizedBox.shrink();
     final colorScheme = Theme.of(context).colorScheme;
+    if (session == null) return _buildNoSession(colorScheme);
 
     // Lazily create controllers prefilled from the server's prefill values.
     for (final field in session.fields) {
@@ -61,6 +61,70 @@ class _EnrollmentScreenState extends State<EnrollmentScreen> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
                   child: _buildCard(context, colorScheme, session),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: const Footer(),
+    );
+  }
+
+  Widget _buildNoSession(ColorScheme colorScheme) {
+    return Scaffold(
+      backgroundColor: colorScheme.surfaceContainerLow,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildBrandHeader(colorScheme),
+                const SizedBox(height: 32),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 40, vertical: 32),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+                      border: Border.all(color: colorScheme.outlineVariant),
+                      boxShadow: AppTheme.softShadow,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Nada que registrar',
+                          textAlign: TextAlign.center,
+                          style:
+                              Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onSurface,
+                                  ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'La inscripción solo está disponible después de un '
+                          'inicio de sesión con Google. Vuelve para crear una '
+                          'cuenta o iniciar sesión.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                        const SizedBox(height: 24),
+                        FilledButton(
+                          onPressed: () => Get.back(),
+                          child: const Text('Volver'),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),

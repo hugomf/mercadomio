@@ -101,6 +101,42 @@ class UserbrewClient {
     throw const AuthException('UserBrew returned an unexpected login response.');
   }
 
+  // ── Client-rendered registration ──────────────────────────────────────────
+
+  /// Creates a password account. UserBrew requires `username`, `email` and
+  /// `password`. On the static path it returns `{status: complete}` without a
+  /// session, so the caller must sign in afterwards to start the OIDC leg.
+  ///
+  /// If the application has an enrollment flow bound, UserBrew answers with a
+  /// `challenge` that must be continued via `/auth/register/continue`; that
+  /// dynamic form is not rendered here, so we surface a clear error instead.
+  Future<void> registerWithPassword({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    final response = await _sendJson(
+      'POST',
+      config.registerUri,
+      body: {
+        'username': username,
+        'email': email,
+        'password': password,
+      },
+      headers: {
+        'X-Hosted-Client-Id': config.clientId,
+        ..._csrfHeaders,
+      },
+      withCredentials: true,
+    );
+    final json = _decodeObject(response);
+    if (json['status'] == 'challenge') {
+      throw const AuthException(
+        'Tu registro requiere verificación adicional en el portal de identidad.',
+      );
+    }
+  }
+
   // ── Profile ───────────────────────────────────────────────────────────────
 
   Future<UserProfile> fetchProfile(String accessToken) async {
