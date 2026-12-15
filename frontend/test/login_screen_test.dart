@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' as flutter_material;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import 'package:frontend/services/auth_service.dart';
 import 'package:frontend/widgets/login_screen.dart';
@@ -11,13 +12,13 @@ void main() {
     Get.put(AuthService());
   });
 
-  Future<void> pumpLogin(WidgetTester tester, {Size size = const Size(800, 600)}) async {
+  Future<void> pumpLogin(WidgetTester tester, {flutter_material.Size size = const flutter_material.Size(800, 600)}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       GetMaterialApp(
-        theme: ThemeData(),
+        theme: flutter_material.ThemeData(),
         home: const LoginScreen(),
       ),
     );
@@ -44,7 +45,7 @@ void main() {
 
   group('LoginScreen mobile (<800px)', () {
     testWidgets('renders the Hola header, card CTAs and footer', (tester) async {
-      await pumpLogin(tester, size: const Size(400, 800));
+      await pumpLogin(tester, size: const flutter_material.Size(400, 800));
 
       // Mobile mock: "¡Hola!" brand header.
       expect(find.text('¡Hola!'), findsOneWidget);

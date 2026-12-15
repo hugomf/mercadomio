@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' as flutter_material;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart' as mui;
 
 import 'package:frontend/main.dart';
 
@@ -182,7 +183,7 @@ void main() {
 
   testWidgets('Mobile storefront renders without overflow', (tester) async {
     HttpOverrides.global = _MockHttpOverrides();
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = const flutter_material.Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -195,14 +196,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Mercadomio'), findsWidgets);
-    expect(find.byType(Scaffold), findsWidgets);
+    expect(find.byType(flutter_material.Scaffold), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('Narrow desktop (800px) storefront renders without overflow',
       (tester) async {
     HttpOverrides.global = _MockHttpOverrides();
-    tester.view.physicalSize = const Size(800, 700);
+    tester.view.physicalSize = const flutter_material.Size(800, 700);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
