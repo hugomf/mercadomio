@@ -190,3 +190,8 @@ docs/temp/
 
 backuptmp/
 
+
+# Deploy environment files (secrets per environment)
+deploy/local/.env.local
+deploy/qa/.env.qa
+deploy/prod/.env.prod
