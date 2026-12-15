@@ -18,20 +18,30 @@ const adminGroup = "mercadomio-admin"
 // It also tolerates a local "userId" claim (used by the local auth service
 // token) so either token shape resolves to a userID.
 type OidcClaims struct {
-	Sub    string   `json:"sub"`
-	UserID string   `json:"userId"`
-	Email  string   `json:"email"`
-	Name   string   `json:"name"`
-	Roles  []string `json:"roles,omitempty"`
-	Groups []string `json:"groups,omitempty"`
+	Sub      string   `json:"sub"`
+	UserID   string   `json:"userId"`
+	Email    string   `json:"email"`
+	Name     string   `json:"name"`
+	ClientID string   `json:"client_id"`
+	Roles    []string `json:"roles,omitempty"`
+	Groups   []string `json:"groups,omitempty"`
 	jwt.RegisteredClaims
 }
 
 // AudienceMatches reports whether the token audience intersects the accepted set.
+// userbrew binds access tokens to the requesting client via the `client_id`
+// claim (and, for ID tokens, `aud`), so either is accepted as the audience.
 func (c *OidcClaims) AudienceMatches(accepted []string) bool {
 	for _, aud := range c.Audience {
 		for _, a := range accepted {
 			if aud == a {
+				return true
+			}
+		}
+	}
+	if c.ClientID != "" {
+		for _, a := range accepted {
+			if c.ClientID == a {
 				return true
 			}
 		}
