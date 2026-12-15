@@ -1,0 +1,39 @@
+# Blueprint userbrew (local) — MercadoMío Shop (login/registro + Google).
+# Aplica contra userbrew local:
+#   jq -Rs '{yaml: .}' deploy/local/mercadomio-shop.yaml \
+#     | curl -sS -X POST "${USERBREW_URL:-http://localhost:8090}/admin/blueprints/apply" \
+#         -H "Authorization: Bearer $ADMIN_TOKEN" \
+#         -H 'Content-Type: application/json' --data-binary @-
+# Requiere GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET en el entorno de userbrew (o define los valores).
+global:
+  settings:
+    oauth:
+      enabled: true
+  app:
+    name: "mercadomio-shop"
+    provider_type: password
+    visibility: assigned
+    registration_enabled: true
+    allowed_oauth_providers: [google]
+    oauth_client:
+      redirect_uris:
+        - "mercadomio://auth/callback"
+        - "http://localhost:5201/auth/callback"
+      grant_types: [authorization_code, refresh_token]
+      response_types: [code]
+      scopes: [openid, profile, email]
+      require_pkce: true
+      is_public: true
+  auth_providers:
+    global:
+      organization: default
+      methods:
+        - auth_type: social
+          providers:
+            - provider: google
+              enabled: true
+              client_id: "${GOOGLE_CLIENT_ID}"
+              client_secret: "${GOOGLE_CLIENT_SECRET}"
+              scopes: [email, profile]
+        - auth_type: password
+          enabled: true

@@ -99,6 +99,10 @@ class AuthConfig {
   Uri hostedUri(String path) =>
       Uri.parse('$_trimTrailingSlash(baseUrl)/api/hosted$path');
 
+  /// Email/password registration. Returns `201 {status: complete}` on the
+  /// static path, or a `challenge` when the app has an enrollment flow bound.
+  Uri get registerUri => Uri.parse('$_trimTrailingSlash(baseUrl)/auth/register');
+
   Uri get csrfUri => Uri.parse('$_trimTrailingSlash(baseUrl)/api/v1/csrf-token');
 
   Uri get enrollmentSchemaUri =>

@@ -159,6 +159,34 @@ class InlineAuthService extends GetxService {
     }
   }
 
+  /// Creates a password account, then signs in so the OIDC leg can issue the
+  /// authorization code. UserBrew's static registration does not return a
+  /// session, so sign-up is followed by a normal password login.
+  Future<void> signUpWithPassword({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    _error.value = '';
+    _status.value = AuthStatus.signingIn;
+    try {
+      await _client.registerWithPassword(
+        username: username,
+        email: email,
+        password: password,
+      );
+      final result = await _client.loginWithPassword(
+        identifier: email,
+        password: password,
+      );
+      await _applyLoginResult(result);
+    } on AuthException catch (e) {
+      _fail(e.message);
+    } catch (e) {
+      _fail(e.toString());
+    }
+  }
+
   /// Continue an MFA / challenge step.
   Future<void> submitChallenge(Map<String, String> values) async {
     final challenge = _pendingChallenge;
